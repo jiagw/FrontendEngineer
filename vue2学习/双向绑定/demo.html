@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vue2/Vue3 双向绑定原理演示</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 24px;
+        line-height: 1.6;
+      }
+      .wrap {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 14px;
+      }
+      input {
+        width: 100%;
+        padding: 8px;
+        margin: 8px 0;
+        box-sizing: border-box;
+      }
+      button {
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .hint {
+        color: #666;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Vue2 / Vue3 双向绑定简易实验</h1>
+    <p class="hint">可直接输入，或点“随机改值”观察：数据变 -> 视图变。</p>
+
+    <div class="wrap">
+      <section class="card">
+        <h2>Vue2 风格（defineProperty）</h2>
+        <input id="v2-input" placeholder="输入内容" />
+        <p id="v2-output"></p>
+        <button id="v2-random">随机改值（改 data）</button>
+      </section>
+
+      <section class="card">
+        <h2>Vue3 风格（Proxy）</h2>
+        <input id="v3-input" placeholder="输入内容" />
+        <p id="v3-output"></p>
+        <button id="v3-random">随机改值（改 data）</button>
+      </section>
+    </div>
+
+    <script src="./practise-vue3.js"></script>
+  </body>
+</html>

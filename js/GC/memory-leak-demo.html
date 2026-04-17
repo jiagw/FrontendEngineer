@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>堆快照 · 内存泄漏演示</title>
+  <style>
+    :root {
+      font-family: system-ui, "Segoe UI", sans-serif;
+      line-height: 1.5;
+      color: #1a1a1a;
+    }
+    body {
+      max-width: 52rem;
+      margin: 0 auto;
+      padding: 1.25rem 1rem 3rem;
+    }
+    h1 { font-size: 1.35rem; margin-top: 0; }
+    h2 { font-size: 1.05rem; margin: 1.5rem 0 0.5rem; border-bottom: 1px solid #ddd; padding-bottom: 0.25rem; }
+    .steps {
+      background: #f6f8fa;
+      border: 1px solid #e1e4e8;
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .steps ol { margin: 0.35rem 0 0; padding-left: 1.25rem; }
+    section {
+      border: 1px solid #e8e8e8;
+      border-radius: 8px;
+      padding: 0.75rem 1rem 1rem;
+      margin-bottom: 1rem;
+    }
+    button {
+      margin: 0.25rem 0.5rem 0.25rem 0;
+      padding: 0.45rem 0.75rem;
+      cursor: pointer;
+    }
+    .meta { color: #555; font-size: 0.9rem; margin: 0.35rem 0 0; }
+    code { font-size: 0.88em; background: #f0f0f0; padding: 0.1em 0.35em; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Chrome DevTools → Memory：堆快照对比</h1>
+
+  <div class="steps">
+    <strong>建议操作顺序</strong>
+    <ol>
+      <li>打开本页后按 <kbd>F12</kbd> → 切到 <strong>Memory</strong>。</li>
+      <li>选 <strong>Heap snapshot</strong>，点左侧圆点 <strong>拍摄第一张快照</strong>（基线）。</li>
+      <li>点击下方按钮<strong>故意制造泄漏</strong>，可多按几次。</li>
+      <li>再拍<strong>第二张快照</strong>；在第二张上右键 → <strong>Comparison</strong> → 选第一张，看 Retained size 增长。</li>
+      <li>用「清空 / 停止」对照：再拍第三张，对比对象是否回落（可能需几秒 GC）。</li>
+    </ol>
+  </div>
+
+  <section>
+    <h2>1. 全局数组持续增长（易被快照抓到大 String / Array）</h2>
+    <p class="meta">模拟「全局缓存只增不减」：根对象 → 全局变量 → 大字符串。</p>
+    <button type="button" id="btn-leak-array">追加一条约 0.5MB 的字符串</button>
+    <button type="button" id="btn-clear-array">清空 <code>__leakStrings</code></button>
+    <p class="meta">当前条数：<strong id="count-array">0</strong></p>
+  </section>
+
+  <section>
+    <h2>2. 脱离文档的 DOM 仍被 JS 引用</h2>
+    <p class="meta">节点已从页面移除，但数组仍引用 → 在快照里可搜 <code>Detached</code> 或查看 HTML 相关保留树。</p>
+    <div id="dom-host"></div>
+    <button type="button" id="btn-leak-dom">创建节点、从文档移除并保留引用</button>
+    <button type="button" id="btn-clear-dom">释放 detached 引用</button>
+    <p class="meta">detached 缓存数量：<strong id="count-dom">0</strong></p>
+  </section>
+
+  <section>
+    <h2>3. 定时器持有不断变大的闭包数据</h2>
+    <p class="meta">未 <code>clearInterval</code> 时，回调与大数组一直被根（定时器）可达。</p>
+    <button type="button" id="btn-start-interval">每 200ms 往闭包数组里塞数据</button>
+    <button type="button" id="btn-stop-interval">clearInterval（对照）</button>
+    <p class="meta">定时器状态：<strong id="interval-status">未运行</strong></p>
+  </section>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // —— 1. 全局长生命周期数组（典型泄漏形态）——
+      window.__leakStrings = window.__leakStrings || [];
+      var countArrayEl = document.getElementById("count-array");
+
+      function repeatChunk() {
+        return new Array(65536).join("x"); // 约 64KB，多次点击累积明显
+      }
+
+      document.getElementById("btn-leak-array").addEventListener("click", function () {
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        __leakStrings.push(repeatChunk());
+        countArrayEl.textContent = String(__leakStrings.length);
+      });
+
+      document.getElementById("btn-clear-array").addEventListener("click", function () {
+        __leakStrings.length = 0;
+        countArrayEl.textContent = "0";
+      });
+
+      // —— 2. Detached DOM ——
+      var detachedNodes = [];
+      var domHost = document.getElementById("dom-host");
+      var countDomEl = document.getElementById("count-dom");
+
+      document.getElementById("btn-leak-dom").addEventListener("click", function () {
+        var el = document.createElement("div");
+        el.textContent = "detached-" + Date.now();
+        el.setAttribute("data-leak", "demo");
+        domHost.appendChild(el);
+        domHost.removeChild(el);
+        detachedNodes.push(el);
+        countDomEl.textContent = String(detachedNodes.length);
+      });
+
+      document.getElementById("btn-clear-dom").addEventListener("click", function () {
+        detachedNodes.length = 0;
+        countDomEl.textContent = "0";
+      });
+
+      // —— 3. setInterval + 闭包内大数组 ——
+      var intervalId = null;
+      var intervalBig = [];
+      var intervalStatusEl = document.getElementById("interval-status");
+
+      document.getElementById("btn-start-interval").addEventListener("click", function () {
+        if (intervalId != null) return;
+        intervalBig = [];
+        intervalId = setInterval(function () {
+          intervalBig.push(new Array(5000).fill(1));
+        }, 200);
+        intervalStatusEl.textContent = "运行中（记得拍快照或点停止）";
+      });
+
+      document.getElementById("btn-stop-interval").addEventListener("click", function () {
+        if (intervalId != null) {
+          clearInterval(intervalId);
+          intervalId = null;
+        }
+        intervalBig = [];
+        intervalStatusEl.textContent = "已停止并已丢弃闭包数组引用";
+      });
+    })();
+  </script>
+</body>
+</html>

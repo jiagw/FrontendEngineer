@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>首屏 / FCP 观测示例</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    h1 { font-size: 1.25rem; }
+    code { background: #f4f4f5; padding: 0.15em 0.4em; border-radius: 4px; }
+    pre { background: #18181b; color: #fafafa; padding: 1rem; border-radius: 8px; overflow: auto; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>首屏加载观测</h1>
+  <p>下方有一段可见文本，浏览器会据此产生 <code>first-contentful-paint</code>（首次内容绘制，FCP）。打开开发者工具控制台查看输出。</p>
+  <p>方案一监听的是 <strong>DOMContentLoaded</strong>（DOM 解析完成），与 FCP 不是同一指标，仅作对照。</p>
+  <p><strong>方案一耗时</strong>（自导航起，<code>performance.now()</code>）：<span id="dcl-ms">—</span> ms</p>
+
+  <script src="./app.js"></script>
+</body>
+</html>

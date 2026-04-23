@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>IndexedDB + idb 示例</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 16px;
+        line-height: 1.6;
+      }
+      button {
+        margin-right: 8px;
+        padding: 6px 12px;
+      }
+      pre {
+        background: #f5f5f5;
+        padding: 12px;
+        border-radius: 6px;
+        white-space: pre-wrap;
+      }
+      .hint {
+        color: #555;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>IndexedDB 示例：users 仓库（idb）</h1>
+    <p class="hint">
+      使用 <a href="https://github.com/jakearchibald/idb" target="_blank" rel="noopener">idb</a>（Jake Archibald）封装原生
+      IndexedDB，用 Promise/async 替代回调。
+    </p>
+    <p>点击按钮写入用户，再读取并展示结果。</p>
+    <button id="save-btn">写入 Alice</button>
+    <button id="read-btn">读取 id=1</button>
+    <pre id="output">等待操作...</pre>
+
+    <script type="module">
+      import { openDB } from "https://cdn.jsdelivr.net/npm/idb@8/+esm";
+
+      const output = document.getElementById("output");
+
+      function log(message) {
+        output.textContent = typeof message === "string" ? message : JSON.stringify(message, null, 2);
+      }
+
+      let dbPromise;
+
+      function getDB() {
+        if (!dbPromise) {
+          dbPromise = openDB("app-db", 1, {
+            upgrade(db) {
+              if (!db.objectStoreNames.contains("users")) {
+                const store = db.createObjectStore("users", { keyPath: "id" });
+                store.createIndex("name", "name", { unique: false });
+              }
+            },
+          });
+        }
+        return dbPromise;
+      }
+
+      async function putUser() {
+        try {
+          const db = await getDB();
+          await db.put("users", { id: 1, name: "Alice" });
+          log("写入成功: { id: 1, name: 'Alice' }");
+        } catch (e) {
+          log(`写入失败: ${e?.message ?? e}`);
+        }
+      }
+
+      async function getUserById(id) {
+        try {
+          const db = await getDB();
+          const result = await db.get("users", id);
+          log(result ?? "没有查询到数据");
+        } catch (e) {
+          log(`读取失败: ${e?.message ?? e}`);
+        }
+      }
+
+      document.getElementById("save-btn").addEventListener("click", putUser);
+      document.getElementById("read-btn").addEventListener("click", () => getUserById(1));
+    </script>
+  </body>
+</html>

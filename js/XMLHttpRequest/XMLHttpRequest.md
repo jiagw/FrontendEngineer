@@ -76,3 +76,7 @@ xhr.send(
 - XHR 受同源策略限制，跨域需要服务端配置 CORS
 - 建议使用异步请求（`open` 第三个参数传 `true`）
 - 新项目通常更推荐使用 `fetch`，但理解 XHR 有助于学习 Ajax 原理与兼容旧代码
+
+## 七、扩展阅读
+
+- HTTP、CORS、`fetch`、WebSocket/SSE 等已整理在：`../网络/00-网络总览.md`

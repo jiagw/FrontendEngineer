@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>宏任务与微任务 — 演示</title>
+    <style>
+      :root {
+        font-family: system-ui, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        max-width: 52rem;
+        margin: 1.5rem auto;
+        padding: 0 1rem;
+      }
+      h1 {
+        font-size: 1.35rem;
+      }
+      .panel {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 1rem;
+        margin: 1rem 0;
+        background: #fafafa;
+      }
+      pre {
+        margin: 0.5rem 0 0;
+        padding: 0.75rem;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 13px;
+      }
+      button {
+        margin: 0.25rem 0.5rem 0.25rem 0;
+        padding: 0.4rem 0.75rem;
+        cursor: pointer;
+      }
+      .hint {
+        color: #555;
+        font-size: 0.9rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>宏任务与微任务 — 控制台顺序演示</h1>
+    <p class="hint">
+      点击下方按钮，输出会同时出现在本页和浏览器开发者工具控制台（F12）。
+    </p>
+
+    <div class="panel">
+      <strong>演示 1：基础顺序</strong>
+      <p>预期：<code>1 同步 → 4 同步 → 3 微任务 → 2 宏任务</code></p>
+      <button type="button" id="btn1">运行演示 1</button>
+      <pre id="out1"></pre>
+    </div>
+
+    <div class="panel">
+      <strong>演示 2：async / await</strong>
+      <p>预期：<code>A → C → B</code></p>
+      <button type="button" id="btn2">运行演示 2</button>
+      <pre id="out2"></pre>
+    </div>
+
+    <div class="panel">
+      <strong>演示 3：连续微任务</strong>
+      <p>
+        两个 <code>Promise</code> 链的 <code>then</code> 先入队先执行；第一个 <code>then</code> 返回的新
+        Promise 会再入队一个 <code>then</code>。预期：<code>sync start → sync end → then 1 → then A → then 2</code>
+      </p>
+      <button type="button" id="btn3">运行演示 3</button>
+      <pre id="out3"></pre>
+    </div>
+
+    <div class="panel">
+      <strong>演示 4：queueMicrotask</strong>
+      <p>
+        <code>queueMicrotask</code> 与 <code>Promise.then</code> 同属微任务队列，先于下一个宏任务。预期：<code>sync → sync end → micro queueMicrotask → micro Promise → macro setTimeout</code>
+      </p>
+      <button type="button" id="btn4">运行演示 4</button>
+      <pre id="out4"></pre>
+    </div>
+
+    <script>
+      function createLogger(preId) {
+        const lines = [];
+        const pre = document.getElementById(preId);
+        return function log(msg) {
+          lines.push(String(msg));
+          console.log(msg);
+          pre.textContent = lines.join("\n");
+        };
+      }
+
+      document.getElementById("btn1").addEventListener("click", () => {
+        const log = createLogger("out1");
+        log("1 同步");
+        setTimeout(() => log("2 宏任务 (setTimeout)"), 0);
+        Promise.resolve().then(() => log("3 微任务 (Promise)"));
+        log("4 同步");
+      });
+
+      document.getElementById("btn2").addEventListener("click", () => {
+        const log = createLogger("out2");
+        async function f() {
+          log("A");
+          await Promise.resolve();
+          log("B");
+        }
+        f();
+        log("C");
+      });
+
+      document.getElementById("btn3").addEventListener("click", () => {
+        const log = createLogger("out3");
+        log("sync start");
+        Promise.resolve()
+          .then(() => {
+            log("then 1");
+            return Promise.resolve();
+          })
+          .then(() => log("then 2"));
+        Promise.resolve().then(() => log("then A"));
+        log("sync end");
+      });
+
+      document.getElementById("btn4").addEventListener("click", () => {
+        const log = createLogger("out4");
+        log("sync");
+        setTimeout(() => log("macro setTimeout"), 0);
+        queueMicrotask(() => log("micro queueMicrotask"));
+        Promise.resolve().then(() => log("micro Promise"));
+        log("sync end");
+      });
+    </script>
+  </body>
+</html>

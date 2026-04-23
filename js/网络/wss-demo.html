@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WSS 应用案例演示</title>
+    <style>
+      :root {
+        font-family: system-ui, "Segoe UI", sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        max-width: 48rem;
+        margin: 1.5rem auto;
+        padding: 0 1rem;
+      }
+      h1 {
+        font-size: 1.35rem;
+      }
+      .panel {
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        padding: 1rem;
+        margin: 1rem 0;
+        background: #fafafa;
+      }
+      pre {
+        margin: 0.5rem 0 0;
+        padding: 0.75rem;
+        background: #1e1e1e;
+        color: #d4d4d4;
+        border-radius: 6px;
+        overflow-x: auto;
+        font-size: 12px;
+        max-height: 14rem;
+      }
+      button {
+        margin: 0.25rem 0.5rem 0.25rem 0;
+        padding: 0.4rem 0.75rem;
+        cursor: pointer;
+      }
+      .hint {
+        color: #555;
+        font-size: 0.9rem;
+      }
+      label {
+        display: block;
+        margin-top: 0.5rem;
+      }
+      input[type="text"] {
+        width: 100%;
+        max-width: 36rem;
+        padding: 0.35rem 0.5rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>WSS 应用案例演示</h1>
+    <p class="hint">
+      默认连接公共回声服务 <code>wss://echo.websocket.org</code>（需联网）。详细封装见同目录
+      <code>wss应用案例.js</code>。生产环境请换成你自己的 <code>wss://</code> 地址并做好鉴权。
+    </p>
+
+    <div class="panel">
+      <label for="url">WSS 地址</label>
+      <input id="url" type="text" value="wss://echo.websocket.org" autocomplete="off" />
+
+      <div style="margin-top: 0.75rem">
+        <button type="button" id="btnEcho">案例一：简单回声</button>
+        <button type="button" id="btnJson">案例二：JSON 协议往返</button>
+        <button type="button" id="btnReconnect">案例四：重连客户端（发几条后断网试）</button>
+        <button type="button" id="btnClear">清空日志</button>
+      </div>
+      <pre id="log"></pre>
+    </div>
+
+    <script src="./wss应用案例.js"></script>
+    <script>
+      const logEl = document.getElementById("log");
+      function log(line) {
+        logEl.textContent += line + "\n";
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function currentUrl() {
+        return document.getElementById("url").value.trim() || "wss://echo.websocket.org";
+      }
+
+      document.getElementById("btnClear").onclick = () => {
+        logEl.textContent = "";
+      };
+
+      document.getElementById("btnEcho").onclick = () => {
+        const ws = new WebSocket(currentUrl());
+        ws.onopen = () => {
+          log("[open] 已连接，发送文本");
+          ws.send("hello from demo " + new Date().toISOString());
+        };
+        ws.onmessage = (e) => log("[message] " + e.data);
+        ws.onerror = () => log("[error] 见控制台或 onclose code");
+        ws.onclose = (ev) => log("[close] code=" + ev.code + " reason=" + (ev.reason || ""));
+      };
+
+      document.getElementById("btnJson").onclick = () => {
+        const ws = new WebSocket(currentUrl());
+        const send = WssCases.createJsonProtocolSender(ws);
+        WssCases.attachJsonMessageHandler(ws, (p) => {
+          log("[json] " + JSON.stringify(p));
+        });
+        ws.onopen = () => {
+          log("[open] 发送 JSON 包");
+          send("demo", { text: "hi", n: 1 });
+        };
+        ws.onclose = (ev) => log("[close] code=" + ev.code);
+      };
+
+      let reconnectDemo = null;
+      document.getElementById("btnReconnect").onclick = () => {
+        if (reconnectDemo) {
+          reconnectDemo.destroy();
+          reconnectDemo = null;
+          log("已销毁上一个重连实例");
+        }
+        reconnectDemo = new WssCases.WssReconnectClient({
+          urlFactory: () => currentUrl(),
+          onConnected: (ws) => {
+            log("[reconnect] 已连接，发送一条");
+            ws.send("ping " + Date.now());
+            const hb = WssCases.createHeartbeat(ws, {
+              intervalMs: 8000,
+              sendPing: () => {
+                if (ws.readyState === WebSocket.OPEN) {
+                  ws.send(JSON.stringify({ type: "ping", t: Date.now() }));
+                  log("[heartbeat] ping");
+                }
+              },
+            });
+            hb.start();
+            ws.addEventListener("close", () => hb.stop(), { once: true });
+          },
+          onMessage: (ev) => log("[reconnect msg] " + ev.data),
+          onClosed: (ev) => log("[reconnect close] code=" + ev.code),
+          maxRetries: 8,
+          baseDelayMs: 800,
+          maxDelayMs: 15000,
+        });
+        reconnectDemo.connect();
+      };
+    </script>
+  </body>
+</html>
